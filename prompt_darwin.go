@@ -4,6 +4,8 @@
 // license that can be found in the LICENSE file or at
 // https://developers.google.com/open-source/licenses/bsd
 
+//go:build darwin
+
 package main
 
 import (
@@ -13,8 +15,6 @@ import (
 	"os/exec"
 	"text/template"
 )
-
-//go:build darwin
 
 var scriptTemplate = template.Must(template.New("script").Parse(`
 var app = Application.currentApplication()
