@@ -21,7 +21,6 @@ import (
 	"os"
 	"os/exec"
 	"os/signal"
-	"path/filepath"
 	"runtime"
 	"strings"
 	"sync"
@@ -51,6 +50,7 @@ func main() {
 	socketPath := flag.String("l", "", "agent: path of the UNIX socket to listen on")
 	resetFlag := flag.Bool("really-delete-all-piv-keys", false, "setup: reset the PIV applet")
 	setupFlag := flag.Bool("setup", false, "setup: configure a new YubiKey")
+	openPGPFlag := flag.Bool("openpgp", false, "agent: use the existing OpenPGP Ed25519 or P-521 authentication key")
 	flag.Parse()
 
 	if flag.NArg() > 0 {
@@ -70,20 +70,26 @@ func main() {
 			flag.Usage()
 			os.Exit(1)
 		}
-		runAgent(*socketPath)
+		runAgent(*socketPath, *openPGPFlag)
 	}
 }
 
-func runAgent(socketPath string) {
+func runAgent(socketPath string, openPGP bool) {
 	if term.IsTerminal(int(os.Stdin.Fd())) {
 		log.Println("Warning: yubikey-agent is meant to run as a background daemon.")
 		log.Println("Running multiple instances is likely to lead to conflicts.")
 		log.Println("Consider using the launchd or systemd services.")
 	}
 
-	a := &Agent{}
+	var a interface {
+		agent.ExtendedAgent
+		Close() error
+	} = &Agent{}
+	if openPGP {
+		a = &openPGPAgent{}
+	}
 
-	c := make(chan os.Signal)
+	c := make(chan os.Signal, 1)
 	signal.Notify(c, syscall.SIGHUP)
 	go func() {
 		for range c {
@@ -91,11 +97,7 @@ func runAgent(socketPath string) {
 		}
 	}()
 
-	os.Remove(socketPath)
-	if err := os.MkdirAll(filepath.Dir(socketPath), 0777); err != nil {
-		log.Fatalln("Failed to create UNIX socket folder:", err)
-	}
-	l, err := net.Listen("unix", socketPath)
+	l, err := listenAgentSocket(socketPath)
 	if err != nil {
 		log.Fatalln("Failed to listen on UNIX socket:", err)
 	}
@@ -113,7 +115,12 @@ func runAgent(socketPath string) {
 			}
 			log.Fatalln("Failed to accept connections:", err)
 		}
-		go a.serveConn(c)
+		go func() {
+			defer c.Close()
+			if err := agent.ServeAgent(a, c); err != io.EOF {
+				log.Println("Agent client connection ended with error:", err)
+			}
+		}()
 	}
 }
 

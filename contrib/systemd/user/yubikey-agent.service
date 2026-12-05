@@ -19,6 +19,7 @@ NoNewPrivileges=yes
 KeyringMode=private
 UMask=0177
 RuntimeDirectory=yubikey-agent
+RuntimeDirectoryMode=0700
 
 [Install]
 WantedBy=default.target

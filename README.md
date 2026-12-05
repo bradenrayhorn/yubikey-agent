@@ -11,6 +11,27 @@ Written in pure Go, it's based on [github.com/go-piv/piv-go](https://github.com/
 
 ![](https://user-images.githubusercontent.com/1225294/81489747-63a03b00-9247-11ea-923a-b7434bcf7fd1.png)
 
+## Experimental OpenPGP mode
+
+Use an **existing Ed25519 or ECDSA P-521 authentication-slot key**, without GPG:
+
+```sh
+go build -o yubikey-agent .
+mkdir -p "$HOME/.yubikey-agent"
+chmod 700 "$HOME/.yubikey-agent"
+./yubikey-agent -openpgp -l "$HOME/.yubikey-agent/openpgp.sock"
+# In another terminal:
+export SSH_AUTH_SOCK="$HOME/.yubikey-agent/openpgp.sock"
+ssh-add -L
+```
+
+In either agent mode, the socket directory must be owned by the current user,
+have permissions `0700`, and not be a symlink. Use a path beneath trusted
+ancestors, such as your home directory; do not place the socket directly in
+shared `/tmp`. The agent creates missing directories with mode `0700` and sets
+the socket itself to `0600`. Existing service configurations must use a private
+socket directory too.
+
 ## Installation
 
 ### macOS
