@@ -14,6 +14,8 @@ import (
 	"text/template"
 )
 
+//go:build darwin
+
 var scriptTemplate = template.Must(template.New("script").Parse(`
 var app = Application.currentApplication()
 app.includeStandardAdditions = true
